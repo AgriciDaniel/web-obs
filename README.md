@@ -100,7 +100,7 @@ Stuck? Run **Web-Obs: Run diagnostics** from the command palette. It checks your
 
 ## Contributors
 
-Thanks to everyone who has improved Web-Obs, including [gcollins808](https://github.com/gcollins808) for the Clusters and Road view fixes, map performance improvements, optional translucent orbs, and client report publishing and archive controls. The full list is on the [contributors page](https://github.com/AgriciDaniel/web-obs/graphs/contributors).
+Thanks to everyone who has improved Web-Obs, including [snick-pickett](https://github.com/snick-pickett) for the Clusters and Road view fixes, map performance improvements, optional translucent orbs, and client report publishing and archive controls. The full list is on the [contributors page](https://github.com/AgriciDaniel/web-obs/graphs/contributors).
 
 ## License
 

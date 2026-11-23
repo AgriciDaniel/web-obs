@@ -34,7 +34,7 @@ Each archive contains **REMOVED.txt** with the original destinations. To restore
 
 ## Verification and origin
 
-The Publish and Archive integration comes from gcollins808's supplied changes archive, SHA-256 `3d31d21ca7802fc8a6669c1f2884171f38dd2f60cff0442043374400d326e3d5`, with local archive and response-validation fixes. The separate report server was inspected at commit `dd17fcd50754549cd295c0ff47fdc3aec846d4e9`. Its private viewer source and deployment configuration are not included in this plugin.
+The Publish and Archive integration comes from snick-pickett's supplied changes archive, SHA-256 `3d31d21ca7802fc8a6669c1f2884171f38dd2f60cff0442043374400d326e3d5`, with local archive and response-validation fixes. The separate report server was inspected at commit `dd17fcd50754549cd295c0ff47fdc3aec846d4e9`. Its private viewer source and deployment configuration are not included in this plugin.
 
 `npm run verify` includes export privacy, archive recovery, publish target, secret-source and renderer checks. The optional cross-repository test uses synthetic data and loopback servers only:
 
