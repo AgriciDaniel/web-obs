@@ -3,7 +3,7 @@
 Step 1 of web-obs: Sitemap-first URL discovery and recursive expansion.
 
 Discovers sitemaps through robots.txt and common paths (/sitemap.xml,
-/sitemap_index.xml, /sitemap-index.xml, /wp-sitemap.xml) and recursively
+/sitemap_index.xml, /sitemap-index.xml; the WordPress paths only when those give none) and recursively
 expands <sitemapindex>, <urlset>, gzipped (.xml.gz) sitemaps, RSS/Atom feeds,
 and plain-text sitemaps into normalized same-site URL records.
 """
@@ -29,6 +29,11 @@ COMMON_SITEMAP_PATHS = (
     "/sitemap.xml",
     "/sitemap_index.xml",
     "/sitemap-index.xml",
+)
+# Asked only when robots.txt and the paths above gave no sitemap. Some hosts' firewalls treat a /wp-*
+# request to a site that is not WordPress as a scan and deny the client for a while (Vercel answered
+# 403 "x-vercel-mitigated: deny" to every request for about 60 s), which failed the first pages of a capture.
+WORDPRESS_SITEMAP_PATHS = (
     "/wp-sitemap.xml",
     "/page-sitemap.xml",
     "/post-sitemap.xml",
@@ -430,8 +435,20 @@ def discover_and_expand_sitemaps(
     scheduled_sitemaps = {url for url, _ in queue}
     child_fetches = 0
 
+    wordpress_guessed = False
     idx = 0
-    while idx < len(queue):
+    while True:
+        if idx >= len(queue):
+            if wordpress_guessed or result.sitemaps_found:
+                break
+            wordpress_guessed = True
+            for path in WORDPRESS_SITEMAP_PATHS:
+                cand = f"{origin}{path}"
+                if cand not in scheduled_sitemaps and cand not in visited_sitemaps:
+                    queue.append((cand, "common_path"))
+                    scheduled_sitemaps.add(cand)
+            if idx >= len(queue):
+                break
         sm_url, source = queue[idx]
         idx += 1
         if capture_out_of_time():
