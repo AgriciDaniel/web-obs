@@ -13,6 +13,7 @@ Adapted from claude-seo's canonical SSRF protection layer:
 from __future__ import annotations
 
 import ipaddress
+import json
 import os
 import re
 import socket
@@ -42,6 +43,8 @@ __all__ = [
     "decode_body",
     "decode_response_text",
     "DEFAULT_USER_AGENT",
+    "USER_AGENT_STYLE",
+    "browser_style_user_agent",
     "ENGINE_VERSION",
     "MAX_RETRY_AFTER_SEC",
     "retry_after_seconds",
@@ -114,6 +117,44 @@ CRAWLER_INFO_URL = "https://github.com/AgriciDaniel/web-obs/blob/main/docs/CRAWL
 # in the "compatible" form used by well-known bots. It does not pretend to be a browser
 # version, so it never contradicts the real Chromium client hints Playwright sends.
 DEFAULT_USER_AGENT = f"Mozilla/5.0 (compatible; WebObs/{ENGINE_VERSION}; +{CRAWLER_INFO_URL})"
+
+# Opt in only (--browser-ua, or WEB_OBS_UA_STYLE=browser): a desktop Chrome form that still ends with the
+# WebObs product token, version and info page, so the crawler stays identifiable and robots.txt groups for
+# WebObs still match. Some hosts (Vercel's bot protection, for one) answer every "compatible" bot-form user
+# agent with a 429 challenge, so a capture the site owner asked for never reaches robots.txt. The Chrome
+# major is the one Playwright ships, so it matches the client hints a rendered page sends. Pacing,
+# robots.txt rules and everything else are unchanged.
+USER_AGENT_STYLE_ENV = "WEB_OBS_UA_STYLE"
+_FALLBACK_CHROME_MAJOR = "143"
+
+
+def _chromium_major() -> str:
+    """The major version of the Chromium build Playwright ships, or a recent fallback."""
+    try:
+        import playwright
+        browsers = os.path.join(os.path.dirname(playwright.__file__), "driver", "package", "browsers.json")
+        with open(browsers, encoding="utf-8") as handle:
+            for row in json.load(handle).get("browsers", []):
+                if row.get("name") == "chromium":
+                    major = str(row.get("browserVersion", "")).split(".")[0]
+                    if major.isdigit():
+                        return major
+    except (ImportError, OSError, ValueError, AttributeError):
+        pass
+    return _FALLBACK_CHROME_MAJOR
+
+
+def browser_style_user_agent() -> str:
+    import sys as _sys
+    platform = {"win32": "Windows NT 10.0; Win64; x64",
+                "darwin": "Macintosh; Intel Mac OS X 10_15_7"}.get(_sys.platform, "X11; Linux x86_64")
+    return (f"Mozilla/5.0 ({platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{_chromium_major()}.0.0.0 "
+            f"Safari/537.36 WebObs/{ENGINE_VERSION} (+{CRAWLER_INFO_URL})")
+
+
+USER_AGENT_STYLE = "browser" if os.environ.get(USER_AGENT_STYLE_ENV, "").strip().lower() == "browser" else "crawler"
+if USER_AGENT_STYLE == "browser":
+    DEFAULT_USER_AGENT = browser_style_user_agent()
 
 MAX_RETRY_AFTER_SEC = 300.0
 

@@ -16,14 +16,24 @@ Mozilla/5.0 (compatible; WebObs/0.3.3; +https://github.com/AgriciDaniel/web-obs/
 - Filter your logs or firewall on `WebObs`.
 - Pages rendered with a browser come from Playwright's bundled Chromium. They carry the same user agent, plus the standard Chromium client hint headers (`sec-ch-ua`, `sec-ch-ua-platform`), which describe the real browser engine.
 - When a page loads in the browser, the scripts, styles and fonts it asks for load too, so those hosts (CDNs, font services) also see this user agent.
-- WebObs does not rotate user agents, IP addresses or proxies, and does not try to get past bot protection. Requests come from the IP address of the person running the capture.
+- WebObs does not rotate user agents, IP addresses or proxies, does not hide that it is automated and does not solve challenges. Requests come from the IP address of the person running the capture.
+
+### Browser-style user agent (opt in)
+
+Some hosts answer every bot-form user agent with a challenge, so a site owner who wants their own site captured cannot get past robots.txt. For that case the person running the capture can turn on `--browser-ua` (or set `WEB_OBS_UA_STYLE=browser`). WebObs then sends a desktop Chrome form that still ends with its product token, version and this page:
+
+```
+Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 WebObs/0.3.3 (+https://github.com/AgriciDaniel/web-obs/blob/main/docs/CRAWLER.md)
+```
+
+The Chrome version is the one Playwright's bundled Chromium reports, so it matches the client hints a rendered page sends. `WebObs` still appears in every request, the robots.txt `WebObs` group still applies, and pacing, Crawl-delay and rate limit handling are unchanged. It is off by default.
 
 ## What it requests
 
 | Request | When |
 |---|---|
 | `/robots.txt` | First, before anything else on each origin. |
-| Sitemaps named in robots.txt, `/sitemap.xml` and common variants | To find pages. |
+| Sitemaps named in robots.txt, `/sitemap.xml` and common variants | To find pages. The WordPress paths (`/wp-sitemap.xml`, `/page-sitemap.xml`, `/post-sitemap.xml`) only when no other sitemap was found. |
 | HTML pages | Up to the capture's page limit (250 by default). |
 | Images, captions and transcripts on those pages | To keep a local copy, within size limits. |
 | Discovery files such as `/llms.txt`, `/.well-known/security.txt`, `/humans.txt`, `/ads.txt`, `/manifest.webmanifest` | Once per capture, a small byte range each. |

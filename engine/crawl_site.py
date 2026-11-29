@@ -19,6 +19,10 @@ from __future__ import annotations
 
 import sys as _sys
 
+if "--browser-ua" in _sys.argv[1:]:
+    import os as _os
+    _os.environ["WEB_OBS_UA_STYLE"] = "browser"  # url_safety reads it at import; worker processes inherit it
+
 # Windows pipes default to the system code page. Events and notes are UTF-8.
 for _stream in (_sys.stdout, _sys.stderr):
     try:
@@ -477,12 +481,13 @@ def _capture_to_staging(
     started_at = time.time()
     page_checks.configure(spell_check=spell_check)
     from provenance import capture_provenance, assert_engine_unchanged
+    from url_safety import DEFAULT_REQUEST_HEADERS
     provenance = capture_provenance({"maxPages": max_pages, "downloadImages": download_images,
         "imageMode": image_mode, "renderMode": render_mode, "delaySec": delay_sec,
         "checkExternal": check_external, "parallel": parallel,
         "browserAudit": browser_audit, "spellCheck": spell_check, "dnsChecks": dns_checks,
         "snapshotLimit": snapshot_limit, "snapshotHtml": snapshot_html,
-        "tlsCheck": tls_check, "tasks": tasks, "deadlineSec": deadline_sec,
+        "tlsCheck": tls_check, "tasks": tasks, "deadlineSec": deadline_sec, "userAgent": DEFAULT_REQUEST_HEADERS["User-Agent"],
         "limits": {"assets": 500, "assetBytes": 128 * 1024 * 1024, "linkChecks": 1000, "linkDrainSeconds": 30}})
     emit_event("start", target=target_url, maxPages=max_pages)
 
@@ -2061,6 +2066,8 @@ def main() -> int:
     parser.add_argument("--no-check-external", action="store_true", help="Record external URLs without requesting their destinations")
     parser.add_argument("--no-browser-audit", action="store_true", help="Skip the sampled browser audit (lab timings, axe, screenshots)")
     parser.add_argument("--spell-check", action="store_true", help="Check English spelling (needs pyspellchecker)")
+    parser.add_argument("--browser-ua", action="store_true",
+                        help="Send a desktop Chrome user agent that still ends with the WebObs token, for hosts that challenge bot-form user agents. Pacing and robots.txt are unchanged.")
     parser.add_argument("--no-dns-checks", action="store_true", help="Skip email DNS checks through the system resolver")
     parser.add_argument("--no-snapshots", action="store_true", help="Skip full-page snapshots")
     parser.add_argument("--snapshot-limit", type=int, default=25, help="Most pages to snapshot, most important first (default: 25)")

@@ -119,6 +119,51 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(policy['productToken'], 'WebObs')
 
 
+def user_agent_in_child(*argv, env_style=None):
+    """DEFAULT_USER_AGENT as a fresh engine process sees it (url_safety reads the switch at import)."""
+    env = {k: v for k, v in os.environ.items() if k != 'WEB_OBS_UA_STYLE'}
+    if env_style is not None:
+        env['WEB_OBS_UA_STYLE'] = env_style
+    code = ('import sys; sys.argv = ["crawl_site.py", *sys.argv[1:]]; '
+            'import runpy; ns = runpy.run_path(sys.argv[0], run_name="not_main"); '
+            'from url_safety import DEFAULT_USER_AGENT, DEFAULT_REQUEST_HEADERS; '
+            'print(DEFAULT_USER_AGENT); print(DEFAULT_REQUEST_HEADERS["User-Agent"])')
+    done = subprocess.run([sys.executable, '-c', code, *argv], cwd=str(ROOT / 'engine'), env=env,
+                          capture_output=True, text=True, encoding='utf-8', timeout=120)
+    if done.returncode != 0:
+        raise RuntimeError(done.stderr[-1500:])
+    return done.stdout.splitlines()[-2:]
+
+
+class BrowserStyleOptIn(unittest.TestCase):
+    """--browser-ua (or WEB_OBS_UA_STYLE=browser) sends a desktop Chrome form for hosts that challenge bot
+    forms, and still names WebObs with its version and info page. Without it nothing changes."""
+    BROWSER = re.compile(r'^Mozilla/5\.0 \([^)]+\) AppleWebKit/537\.36 \(KHTML, like Gecko\) Chrome/\d+\.0\.0\.0 '
+                         r'Safari/537\.36 WebObs/\d+\.\d+\.\d+ \(\+https://\S+/docs/CRAWLER\.md\)$')
+
+    def test_default_is_unchanged(self):
+        self.assertEqual(user_agent_in_child(), [DEFAULT_USER_AGENT, DEFAULT_USER_AGENT])
+
+    def test_flag_and_variable_select_the_browser_form(self):
+        for agents in (user_agent_in_child('--browser-ua'), user_agent_in_child(env_style='browser')):
+            self.assertRegex(agents[0], self.BROWSER)
+            self.assertEqual(agents[0], agents[1], 'the request headers carry the same string')
+            self.assertIn(f'WebObs/{ENGINE_VERSION} ', agents[0])
+
+    def test_other_variable_values_keep_the_crawler_form(self):
+        self.assertEqual(user_agent_in_child(env_style='stealth')[0], DEFAULT_USER_AGENT)
+
+    def test_a_capture_sends_it_and_still_obeys_the_webobs_robots_group(self):
+        class Handler(Site):
+            robots = 'User-agent: WebObs\nDisallow: /b\n\nUser-agent: *\nAllow: /\n'
+            rate_limited = {}
+        graph, hits = capture(Handler, '--render', 'never', '--browser-ua')
+        agents = {ua for _t, _p, ua in hits}
+        self.assertEqual(len(agents), 1, agents)
+        self.assertRegex(agents.pop(), self.BROWSER)
+        self.assertNotIn('/b', [p for _t, p, _ua in hits], 'the WebObs robots.txt group still applies')
+
+
 class PolitenessUnitTests(unittest.TestCase):
     def test_retry_after_seconds_and_dates(self):
         self.assertEqual(retry_after_seconds({'Retry-After': '7'}), 7.0)
